@@ -1,7 +1,14 @@
-import { Bot } from "grammy";
+import { execFile } from "child_process";
+import { unlink } from "fs/promises";
+import { tmpdir } from "os";
+import { join } from "path";
+import { promisify } from "util";
+import { Bot, InputFile } from "grammy";
 import { config } from "./config.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { askClaude, clearSession } from "./gateway/claude.js";
+
+const execFileAsync = promisify(execFile);
 
 export const bot = new Bot(config.telegramBotToken);
 
@@ -16,10 +23,22 @@ bot.command("clear", async (ctx) => {
   await ctx.reply("Session cleared. Next message starts a new conversation.");
 });
 
+bot.command("screenshot", async (ctx) => {
+  const filePath = join(tmpdir(), `screenshot-${Date.now()}.png`);
+  try {
+    await execFileAsync("screencapture", ["-x", filePath]);
+    await ctx.replyWithPhoto(new InputFile(filePath));
+  } catch (err: any) {
+    console.error("Screenshot error:", err);
+    await ctx.reply(`Error: ${err.message || "Failed to take screenshot."}`);
+  } finally {
+    unlink(filePath).catch(() => {});
+  }
+});
+
 bot.on("message:text", async (ctx) => {
   await ctx.replyWithChatAction("typing");
 
-  // Keep typing indicator alive while Claude processes
   const typingInterval = setInterval(
     () => ctx.replyWithChatAction("typing").catch(() => {}),
     4000
