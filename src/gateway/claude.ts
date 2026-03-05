@@ -1,14 +1,19 @@
-import { query} from "@anthropic-ai/claude-agent-sdk";
+import { query } from "@anthropic-ai/claude-agent-sdk";
 import { config } from "../config.js";
 
 const sessions = new Map<number, string>();
 
 const TELEGRAM_MAX_LENGTH = 4096;
 
+export type ClaudeResponse = {
+  chunks: string[];
+  imageFiles: string[];
+};
+
 export async function askClaude(
   userId: number,
   prompt: string
-): Promise<string[]> {
+): Promise<ClaudeResponse> {
   const sessionId = sessions.get(userId);
 
   const env: Record<string, string | undefined> = {
@@ -21,6 +26,7 @@ export async function askClaude(
 
   let resultText = "";
   let newSessionId: string | undefined;
+  const imageFiles: string[] = [];
 
   const stream = query({
     prompt,
@@ -40,6 +46,24 @@ export async function askClaude(
       newSessionId = message.session_id;
     }
 
+    // Capture image file paths from Bash tool use (e.g. screencapture)
+    if (message.type === "assistant") {
+      const content = (message as any).message?.content;
+      if (Array.isArray(content)) {
+        for (const block of content) {
+          if (block.type === "tool_use" && block.name === "Bash") {
+            const cmd = block.input?.command as string | undefined;
+            if (cmd) {
+              const match = cmd.match(/screencapture\s+.*?([^\s]+\.(?:png|jpg|jpeg|gif|bmp|webp))/i);
+              if (match) {
+                imageFiles.push(match[1]);
+              }
+            }
+          }
+        }
+      }
+    }
+
     if (message.type === "result") {
       if (message.subtype === "success") {
         resultText = message.result;
@@ -57,7 +81,7 @@ export async function askClaude(
     resultText = "(No response from Claude)";
   }
 
-  return splitMessage(resultText);
+  return { chunks: splitMessage(resultText), imageFiles };
 }
 
 function splitMessage(text: string): string[] {

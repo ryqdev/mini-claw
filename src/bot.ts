@@ -1,5 +1,5 @@
 import { execFile } from "child_process";
-import { unlink } from "fs/promises";
+import { access, unlink } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 import { promisify } from "util";
@@ -45,7 +45,18 @@ bot.on("message:text", async (ctx) => {
   );
 
   try {
-    const chunks = await askClaude(ctx.from.id, ctx.message.text);
+    const { chunks, imageFiles } = await askClaude(ctx.from.id, ctx.message.text);
+
+    // Send any captured image files (e.g. screenshots)
+    for (const filePath of imageFiles) {
+      try {
+        await access(filePath);
+        await ctx.replyWithPhoto(new InputFile(filePath));
+      } catch {
+        console.warn("Image file not accessible:", filePath);
+      }
+    }
+
     for (const chunk of chunks) {
       await ctx.reply(chunk);
     }
