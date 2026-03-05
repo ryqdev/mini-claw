@@ -1,4 +1,4 @@
-import { query, type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { query} from "@anthropic-ai/claude-agent-sdk";
 import { config } from "../config.js";
 
 const sessions = new Map<number, string>();
@@ -28,7 +28,7 @@ export async function askClaude(
       permissionMode: "bypassPermissions",
       allowDangerouslySkipPermissions: true,
       env,
-      model: "claude-sonnet-4-6",
+      model: config.claudeModel,
       ...(sessionId ? { resume: sessionId } : {}),
     },
   });
