@@ -7,6 +7,7 @@ import { Bot, InputFile } from "grammy";
 import { config } from "./config.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { askClaude, clearSession } from "./gateway/claude.js";
+import { readMemory, appendMemory, clearMemory } from "./memory/index.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -21,6 +22,30 @@ bot.command("start", (ctx) =>
 bot.command("clear", async (ctx) => {
   clearSession(ctx.from!.id);
   await ctx.reply("Session cleared. Next message starts a new conversation.");
+});
+
+bot.command("memory", async (ctx) => {
+  const content = await readMemory(ctx.from!.id);
+  if (!content) {
+    await ctx.reply("📭 暂无记忆内容。");
+  } else {
+    await ctx.reply(`🧠 当前记忆：\n\n${content}`);
+  }
+});
+
+bot.command("remember", async (ctx) => {
+  const text = ctx.match?.trim();
+  if (!text) {
+    await ctx.reply("❗ 用法：/remember <要记住的内容>");
+    return;
+  }
+  await appendMemory(ctx.from!.id, text);
+  await ctx.reply(`✅ 已记住：${text}`);
+});
+
+bot.command("clearmemory", async (ctx) => {
+  await clearMemory(ctx.from!.id);
+  await ctx.reply("🗑️ 记忆已清空。");
 });
 
 bot.command("screenshot", async (ctx) => {

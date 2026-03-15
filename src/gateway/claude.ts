@@ -1,5 +1,6 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { config } from "../config.js";
+import { getMemoryPath, readMemory } from "../memory/index.js";
 
 const sessions = new Map<number, string>();
 
@@ -21,12 +22,33 @@ export async function askClaude(
     CLAUDE_AGENT_SDK_CLIENT_APP: "omni-telegram-bot/1.0",
   };
 
+  // Inject memory context into the prompt
+  const memoryPath = getMemoryPath(userId);
+  const memoryContent = await readMemory(userId);
+  const memoryBlock = memoryContent
+    ? `<memory>
+以下是关于用户的记忆，存储在 ${memoryPath}：
+${memoryContent}
+
+当用户提到重要信息（如偏好、习惯、事实）时，请使用文件写入工具更新该记忆文件（Markdown 格式），以便下次对话时使用。
+</memory>
+
+`
+    : `<memory>
+暂无用户记忆。记忆文件路径：${memoryPath}
+当用户提到重要信息（如偏好、习惯、事实）时，请创建并写入该文件（Markdown 格式）。
+</memory>
+
+`;
+
+  const fullPrompt = memoryBlock + prompt;
+
   let resultText = "";
   let newSessionId: string | undefined;
   const imageFiles: string[] = [];
 
   const stream = query({
-    prompt,
+    prompt: fullPrompt,
     options: {
       permissionMode: "bypassPermissions",
       allowDangerouslySkipPermissions: true,
