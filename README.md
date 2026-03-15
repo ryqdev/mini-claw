@@ -1,0 +1,86 @@
+# Omni
+
+A personal Telegram bot powered by [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk), giving you a private AI assistant accessible anywhere via Telegram.
+
+## Features
+
+- 💬 **Chat with Claude** — Send any message and get a response powered by Claude
+- 🧠 **Persistent Memory** — Claude remembers important information about you across conversations, stored as Markdown files
+- 📸 **Screenshot** — Capture your screen and send it directly to the chat
+- 🔒 **User Allowlist** — Only authorized Telegram user IDs can interact with the bot
+
+## Commands
+
+| Command | Description |
+|---------|-------------|
+| `/start` | Welcome message |
+| `/clear` | Clear the current conversation session |
+| `/memory` | View your current memory |
+| `/remember <text>` | Manually add something to memory |
+| `/clearmemory` | Wipe all memory |
+| `/screenshot` | Take a screenshot of your screen |
+
+## How Memory Works
+
+Each user has a dedicated Markdown file at `data/memory/<userId>.md`. Before every Claude query, the memory content is automatically injected as context. Claude can also **update the memory file on its own** when it learns something worth remembering (e.g. your preferences, habits, or facts you share).
+
+```
+data/
+└── memory/
+    └── 123456.md   # per-user memory file
+```
+
+## Getting Started
+
+### Prerequisites
+
+- [Bun](https://bun.sh) v1.0+
+- A Telegram Bot Token (from [@BotFather](https://t.me/BotFather))
+- An Anthropic API key (for Claude)
+
+### Installation
+
+```bash
+git clone https://github.com/ryqdev/omni.git
+cd omni
+bun install
+```
+
+### Configuration
+
+Copy the example env file and fill in your values:
+
+```bash
+cp .env.example .env
+```
+
+```env
+TELEGRAM_BOT_TOKEN=your-telegram-bot-token
+ALLOWED_USER_IDS=123456,789012
+CLAUDE_MODEL=claude-sonnet-4-6
+```
+
+- `TELEGRAM_BOT_TOKEN` — Get this from [@BotFather](https://t.me/BotFather)
+- `ALLOWED_USER_IDS` — Comma-separated list of Telegram user IDs allowed to use the bot
+- `CLAUDE_MODEL` — Claude model to use (default: `claude-sonnet-4-6`)
+
+### Run
+
+```bash
+bun run start
+```
+
+## Project Structure
+
+```
+src/
+├── index.ts          # Entry point
+├── bot.ts            # Telegram bot commands and message handlers
+├── config.ts         # Environment variable configuration
+├── gateway/
+│   └── claude.ts     # Claude Agent SDK integration
+├── memory/
+│   └── index.ts      # Memory read/write utilities
+└── middleware/
+    └── auth.ts       # User allowlist middleware
+```
