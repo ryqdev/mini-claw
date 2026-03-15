@@ -20,9 +20,6 @@ export async function askClaude(
     ...process.env,
     CLAUDE_AGENT_SDK_CLIENT_APP: "omni-telegram-bot/1.0",
   };
-  if (config.claudeOAuthToken) {
-    env.CLAUDE_CODE_OAUTH_TOKEN = config.claudeOAuthToken;
-  }
 
   let resultText = "";
   let newSessionId: string | undefined;

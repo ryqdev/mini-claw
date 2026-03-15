@@ -17,6 +17,5 @@ export const config = {
       .map((id) => Number(id.trim()))
       .filter((id) => !isNaN(id))
   ),
-  claudeOAuthToken: process.env.CLAUDE_CODE_OAUTH_TOKEN,
   claudeModel: process.env.CLAUDE_MODEL || "claude-sonnet-4-6",
 };
