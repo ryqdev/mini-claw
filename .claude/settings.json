@@ -1,0 +1,16 @@
+{
+  "autoMemoryEnabled": true,
+  "hooks": {
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/pre-compact-memory.sh",
+            "statusMessage": "保存记忆中..."
+          }
+        ]
+      }
+    ]
+  }
+}
