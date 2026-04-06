@@ -1,6 +1,23 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
+import { resolve, dirname } from "path";
 import { config } from "../config.js";
 import { readMemory } from "../memory/index.js";
+
+// When compiled with `bun build --compile`, import.meta.url resolves to a
+// virtual /$bunfs/ path, so the SDK can't find its own cli.js.  We resolve the
+// path relative to the *real* binary location instead.
+function getClaudeCodeExecutablePath(): string | undefined {
+  const bunfs = import.meta.url.startsWith("file:///$bunfs/");
+  if (!bunfs) return undefined; // running from source – let the SDK resolve it
+  const binDir = dirname(process.execPath);
+  return resolve(
+    binDir,
+    "node_modules",
+    "@anthropic-ai",
+    "claude-agent-sdk",
+    "cli.js"
+  );
+}
 
 const sessions = new Map<number, string>();
 
@@ -38,6 +55,8 @@ When the user mentions important information (preferences, habits, facts), updat
   let newSessionId: string | undefined;
   const imageFiles: string[] = [];
 
+  const pathToClaudeCodeExecutable = getClaudeCodeExecutablePath();
+
   const stream = query({
     prompt: fullPrompt,
     options: {
@@ -46,6 +65,7 @@ When the user mentions important information (preferences, habits, facts), updat
       env,
       model: config.claudeModel,
       ...(sessionId ? { resume: sessionId } : {}),
+      ...(pathToClaudeCodeExecutable ? { pathToClaudeCodeExecutable } : {}),
     },
   });
 
