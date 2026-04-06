@@ -1,6 +1,17 @@
 {
   "autoMemoryEnabled": true,
   "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "say -v Zarvox \"Job's done\"",
+            "async": true
+          }
+        ]
+      }
+    ],
     "PreCompact": [
       {
         "hooks": [
