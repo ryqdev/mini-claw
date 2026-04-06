@@ -3,7 +3,12 @@ import "dotenv/config";
 function required(name: string): string {
   const value = process.env[name];
   if (!value) {
-    console.error(`Missing required env var: ${name}`);
+    console.error(`Error: Missing required environment variable: ${name}`);
+    console.error(`\nPlease set it via one of the following methods:`);
+    console.error(`  1. Create a .env file in the same directory as the binary:`);
+    console.error(`     ${name}=your-value`);
+    console.error(`  2. Export it before running:`);
+    console.error(`     export ${name}=your-value && ./omni`);
     process.exit(1);
   }
   return value;
