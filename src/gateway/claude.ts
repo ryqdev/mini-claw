@@ -1,6 +1,6 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import { config } from "../config.js";
-import { getMemoryPath, readMemory } from "../memory/index.js";
+import { readMemory } from "../memory/index.js";
 
 const sessions = new Map<number, string>();
 
@@ -23,20 +23,11 @@ export async function askClaude(
   };
 
   // Inject memory context into the prompt
-  const memoryPath = getMemoryPath(userId);
-  const memoryContent = await readMemory(userId);
-  const memoryBlock = memoryContent
-    ? `<memory>
-以下是关于用户的记忆，存储在 ${memoryPath}：
-${memoryContent}
+  const memory = await readMemory(userId);
+  const memoryBlock = `<memory>
+${memory || "No memory yet."}
 
-当用户提到重要信息（如偏好、习惯、事实）时，请使用文件写入工具更新该记忆文件（Markdown 格式），以便下次对话时使用。
-</memory>
-
-`
-    : `<memory>
-暂无用户记忆。记忆文件路径：${memoryPath}
-当用户提到重要信息（如偏好、习惯、事实）时，请创建并写入该文件（Markdown 格式）。
+When the user mentions important information (preferences, habits, facts), update the memory file using the file write tool (Markdown format) for future conversations.
 </memory>
 
 `;

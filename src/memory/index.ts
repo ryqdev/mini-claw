@@ -3,7 +3,7 @@ import { join } from "path";
 
 const MEMORY_DIR = join(process.cwd(), "data", "memory");
 
-export function getMemoryPath(userId: number): string {
+function getMemoryPath(userId: number): string {
   return join(MEMORY_DIR, `${userId}.md`);
 }
 
