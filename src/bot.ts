@@ -1,15 +1,22 @@
-import { execFile } from "child_process";
+import { spawn } from "child_process";
 import { access, unlink } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
-import { promisify } from "util";
 import { Bot, InputFile } from "grammy";
 import { config } from "./config.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { askClaude, clearSession } from "./gateway/claude.js";
 import { readMemory, appendMemory, clearMemory } from "./memory/index.js";
 
-const execFileAsync = promisify(execFile);
+function run(cmd: string, args: string[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { stdio: "ignore" });
+    child.on("close", (code) =>
+      code === 0 ? resolve() : reject(new Error(`${cmd} exited with code ${code}`))
+    );
+    child.on("error", reject);
+  });
+}
 
 export const bot = new Bot(config.telegramBotToken);
 
@@ -51,7 +58,7 @@ bot.command("clearmemory", async (ctx) => {
 bot.command("screenshot", async (ctx) => {
   const filePath = join(tmpdir(), `screenshot-${Date.now()}.png`);
   try {
-    await execFileAsync("screencapture", ["-x", filePath]);
+    await run("screencapture", ["-x", filePath]);
     await ctx.replyWithPhoto(new InputFile(filePath));
   } catch (err: any) {
     console.error("Screenshot error:", err);
