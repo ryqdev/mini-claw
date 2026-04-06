@@ -7,7 +7,7 @@
           {
             "type": "command",
             "command": "bash .claude/pre-compact-memory.sh",
-            "statusMessage": "保存记忆中..."
+            "statusMessage": "Saving memories..."
           }
         ]
       }

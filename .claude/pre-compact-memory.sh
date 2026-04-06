@@ -45,7 +45,7 @@ response=$(curl -sf https://api.anthropic.com/v1/messages \
     \"max_tokens\": 512,
     \"messages\": [{
       \"role\": \"user\",
-      \"content\": \"从以下 Claude Code 对话记录中，提取关于用户的重要信息（工作习惯、偏好、项目约定、个人事实等），以简洁的 Markdown bullet 格式输出。只输出值得长期记忆的内容。如果没有值得记录的新信息，只输出：无。\\n\\n对话记录：\\n$content\"
+      \"content\": \"From the following Claude Code conversation transcript, extract important information about the user (work habits, preferences, project conventions, personal facts, etc.) and output in concise Markdown bullet format. Only output content worth remembering long-term. If there is no new information worth recording, just output: none.\\n\\nTranscript:\\n$content\"
     }]
   }" 2>/dev/null || echo "")
 
@@ -62,7 +62,7 @@ except:
     print('')
 " 2>/dev/null || echo "")
 
-if [ -z "$memories" ] || [ "$memories" = "无" ]; then
+if [ -z "$memories" ] || [ "$memories" = "none" ]; then
     exit 0
 fi
 
@@ -70,6 +70,6 @@ fi
 date=$(date +%Y-%m-%d)
 {
     echo ""
-    echo "## 自动记录 ($date)"
+    echo "## Auto-recorded ($date)"
     echo "$memories"
 } >> "$MEMORY_FILE"

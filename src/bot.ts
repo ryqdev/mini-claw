@@ -34,25 +34,25 @@ bot.command("clear", async (ctx) => {
 bot.command("memory", async (ctx) => {
   const content = await readMemory(ctx.from!.id);
   if (!content) {
-    await ctx.reply("📭 暂无记忆内容。");
+    await ctx.reply("No memories stored yet.");
   } else {
-    await ctx.reply(`🧠 当前记忆：\n\n${content}`);
+    await ctx.reply(`Current memory:\n\n${content}`);
   }
 });
 
 bot.command("remember", async (ctx) => {
   const text = ctx.match?.trim();
   if (!text) {
-    await ctx.reply("❗ 用法：/remember <要记住的内容>");
+    await ctx.reply("Usage: /remember <content to remember>");
     return;
   }
   await appendMemory(ctx.from!.id, text);
-  await ctx.reply(`✅ 已记住：${text}`);
+  await ctx.reply(`Remembered: ${text}`);
 });
 
 bot.command("clearmemory", async (ctx) => {
   await clearMemory(ctx.from!.id);
-  await ctx.reply("🗑️ 记忆已清空。");
+  await ctx.reply("Memory cleared.");
 });
 
 bot.command("screenshot", async (ctx) => {
