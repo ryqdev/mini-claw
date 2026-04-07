@@ -33,9 +33,9 @@ export async function askClaude(
 ): Promise<ClaudeResponse> {
   const sessionId = sessions.get(userId);
 
+  const { TELEGRAM_BOT_TOKEN, ALLOWED_USER_IDS, ...safeEnv } = process.env;
   const env: Record<string, string | undefined> = {
-    PATH: process.env.PATH,
-    HOME: process.env.HOME,
+    ...safeEnv,
     CLAUDE_AGENT_SDK_CLIENT_APP: "omni-telegram-bot/1.0",
   };
 
@@ -118,9 +118,9 @@ export async function compactSession(userId: number): Promise<string> {
   const sessionId = sessions.get(userId);
   if (!sessionId) return "";
 
+  const { TELEGRAM_BOT_TOKEN: _, ALLOWED_USER_IDS: __, ...safeEnv2 } = process.env;
   const env: Record<string, string | undefined> = {
-    PATH: process.env.PATH,
-    HOME: process.env.HOME,
+    ...safeEnv2,
     CLAUDE_AGENT_SDK_CLIENT_APP: "omni-telegram-bot/1.0",
   };
 
