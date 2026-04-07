@@ -120,18 +120,17 @@ bot.command("status", async (ctx) => {
     sh("pmset -g batt | tail -1"),
   ]);
 
-  // Parse memory from vm_stat (pages are 16384 bytes on Apple Silicon, 4096 on Intel)
+  // Total physical memory from sysctl, used = total - free (from vm_stat)
+  const totalBytes = parseInt(await sh("sysctl -n hw.memsize"), 10);
   const pageSize = parseInt(await sh("sysctl -n hw.pagesize"), 10) || 16384;
   const parsePage = (label: string): number => {
     const m = memPages.match(new RegExp(`${label}:\\s+(\\d+)`));
     return m ? parseInt(m[1], 10) : 0;
   };
-  const free = parsePage("Pages free") + parsePage("Pages speculative");
-  const active = parsePage("Pages active");
-  const inactive = parsePage("Pages inactive");
-  const wired = parsePage("Pages wired down");
-  const usedGB = ((active + wired) * pageSize / 1073741824).toFixed(1);
-  const totalGB = ((free + active + inactive + wired) * pageSize / 1073741824).toFixed(1);
+  const freePages = parsePage("Pages free") + parsePage("Pages speculative") + parsePage("Pages purgeable");
+  const freeBytes = freePages * pageSize;
+  const totalGB = (totalBytes / 1073741824).toFixed(1);
+  const usedGB = ((totalBytes - freeBytes) / 1073741824).toFixed(1);
 
   const lines = [
     `**CPU:** ${cpu}`,
