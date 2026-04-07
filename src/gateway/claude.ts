@@ -36,7 +36,6 @@ export async function askClaude(
   const env: Record<string, string | undefined> = {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
-    ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
     CLAUDE_AGENT_SDK_CLIENT_APP: "omni-telegram-bot/1.0",
   };
 
@@ -122,7 +121,6 @@ export async function compactSession(userId: number): Promise<string> {
   const env: Record<string, string | undefined> = {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
-    ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
     CLAUDE_AGENT_SDK_CLIENT_APP: "omni-telegram-bot/1.0",
   };
 
