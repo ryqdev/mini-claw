@@ -137,6 +137,42 @@ function splitMessage(text: string): string[] {
   return chunks;
 }
 
+export async function compactSession(userId: number): Promise<string> {
+  const sessionId = sessions.get(userId);
+  if (!sessionId) return "";
+
+  const env: Record<string, string | undefined> = {
+    ...process.env,
+    CLAUDE_AGENT_SDK_CLIENT_APP: "omni-telegram-bot/1.0",
+  };
+
+  const pathToClaudeCodeExecutable = getClaudeCodeExecutablePath();
+
+  const compactPrompt = `Review our entire conversation above. Extract any important facts, user preferences, decisions, or context worth remembering for future conversations. Return ONLY a concise bullet-point list (one line per item, starting with "- "). If there is nothing worth remembering, return exactly "NOTHING".`;
+
+  let resultText = "";
+
+  const stream = query({
+    prompt: compactPrompt,
+    options: {
+      permissionMode: "bypassPermissions",
+      allowDangerouslySkipPermissions: true,
+      env,
+      model: config.claudeModel,
+      resume: sessionId,
+      ...(pathToClaudeCodeExecutable ? { pathToClaudeCodeExecutable } : {}),
+    },
+  });
+
+  for await (const message of stream) {
+    if (message.type === "result" && message.subtype === "success") {
+      resultText = message.result;
+    }
+  }
+
+  return resultText.trim();
+}
+
 export function clearSession(userId: number): boolean {
   return sessions.delete(userId);
 }

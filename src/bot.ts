@@ -5,7 +5,7 @@ import { join } from "path";
 import { Bot, InputFile } from "grammy";
 import { config } from "./config.js";
 import { authMiddleware } from "./middleware/auth.js";
-import { askClaude, clearSession } from "./gateway/claude.js";
+import { askClaude, clearSession, compactSession } from "./gateway/claude.js";
 import { readMemory, appendMemory, clearMemory } from "./memory/index.js";
 
 function run(cmd: string, args: string[]): Promise<void> {
@@ -27,7 +27,22 @@ bot.command("start", (ctx) =>
 );
 
 bot.command("clear", async (ctx) => {
-  clearSession(ctx.from!.id);
+  const userId = ctx.from!.id;
+
+  await ctx.reply("Compacting session and saving memories...");
+
+  try {
+    const memories = await compactSession(userId);
+    if (memories && memories !== "NOTHING") {
+      await appendMemory(userId, memories);
+      await ctx.reply("Memories saved from this session.");
+    }
+  } catch (err: any) {
+    console.error("Compact error:", err);
+    await ctx.reply("Warning: could not save memories from this session.");
+  }
+
+  clearSession(userId);
   await ctx.reply("Session cleared. Next message starts a new conversation.");
 });
 
