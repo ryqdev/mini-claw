@@ -25,7 +25,6 @@ export const config = {
       .map((id) => Number(id.trim()))
       .filter((id) => !isNaN(id))
   ),
-  claudeModel: defaultModel,
   getUserModel(userId: number): string {
     return userModels.get(userId) || defaultModel;
   },

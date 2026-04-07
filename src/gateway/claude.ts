@@ -2,6 +2,7 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import { resolve, dirname } from "path";
 import { config } from "../config.js";
 import { readMemory } from "../memory/index.js";
+import { splitMessage } from "../utils.js";
 
 // When compiled with `bun build --compile`, import.meta.url resolves to a
 // virtual /$bunfs/ path, so the SDK can't find its own cli.js.  We resolve the
@@ -20,8 +21,6 @@ function getClaudeCodeExecutablePath(): string | undefined {
 }
 
 const sessions = new Map<number, string>();
-
-const TELEGRAM_MAX_LENGTH = 4096;
 
 export type ClaudeResponse = {
   chunks: string[];
@@ -112,29 +111,6 @@ When the user mentions important information (preferences, habits, facts), updat
   }
 
   return { chunks: splitMessage(resultText), imageFiles };
-}
-
-function splitMessage(text: string): string[] {
-  if (text.length <= TELEGRAM_MAX_LENGTH) {
-    return [text];
-  }
-
-  const chunks: string[] = [];
-  let remaining = text;
-  while (remaining.length > 0) {
-    if (remaining.length <= TELEGRAM_MAX_LENGTH) {
-      chunks.push(remaining);
-      break;
-    }
-    // Try to split at a newline near the limit
-    let splitAt = remaining.lastIndexOf("\n", TELEGRAM_MAX_LENGTH);
-    if (splitAt <= 0) {
-      splitAt = TELEGRAM_MAX_LENGTH;
-    }
-    chunks.push(remaining.slice(0, splitAt));
-    remaining = remaining.slice(splitAt);
-  }
-  return chunks;
 }
 
 export async function compactSession(userId: number): Promise<string> {

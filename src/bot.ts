@@ -9,8 +9,9 @@ import { authMiddleware } from "./middleware/auth.js";
 import { askClaude, clearSession, compactSession } from "./gateway/claude.js";
 import { readMemory, appendMemory, clearMemory } from "./memory/index.js";
 import { addCronJob, listCronJobs, removeCronJob } from "./cron/index.js";
+import { splitMessage } from "./utils.js";
 
-function run(cmd: string, args: string[]): Promise<void> {
+function runSpawn(cmd: string, args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { stdio: "ignore" });
     child.on("close", (code) =>
@@ -18,28 +19,6 @@ function run(cmd: string, args: string[]): Promise<void> {
     );
     child.on("error", reject);
   });
-}
-
-const TELEGRAM_MAX_LENGTH = 4096;
-
-function splitForTelegram(text: string): string[] {
-  // Reserve space for markdown code block delimiters
-  const limit = TELEGRAM_MAX_LENGTH - 10;
-  if (text.length <= limit) return [text];
-
-  const chunks: string[] = [];
-  let remaining = text;
-  while (remaining.length > 0) {
-    if (remaining.length <= limit) {
-      chunks.push(remaining);
-      break;
-    }
-    let splitAt = remaining.lastIndexOf("\n", limit);
-    if (splitAt <= 0) splitAt = limit;
-    chunks.push(remaining.slice(0, splitAt));
-    remaining = remaining.slice(splitAt);
-  }
-  return chunks;
 }
 
 export const bot = new Bot(config.telegramBotToken);
@@ -116,7 +95,7 @@ bot.command("exec", async (ctx) => {
       });
     });
 
-    const chunks = splitForTelegram(output);
+    const chunks = splitMessage(output, 10);
     for (const chunk of chunks) {
       await ctx.reply(`\`\`\`\n${chunk}\n\`\`\``, { parse_mode: "Markdown" });
     }
@@ -129,18 +108,31 @@ bot.command("exec", async (ctx) => {
 bot.command("status", async (ctx) => {
   await ctx.replyWithChatAction("typing");
 
-  const run = (cmd: string): Promise<string> =>
+  const sh = (cmd: string): Promise<string> =>
     new Promise((resolve) => {
       exec(cmd, { timeout: 5000 }, (_err, stdout) => resolve(stdout?.trim() || "N/A"));
     });
 
-  const [uptime, cpu, memRaw, disk, battery] = await Promise.all([
-    run("uptime"),
-    run("sysctl -n machdep.cpu.brand_string"),
-    run("vm_stat | head -5"),
-    run("df -h / | tail -1"),
-    run("pmset -g batt | tail -1"),
+  const [uptime, cpu, memPages, disk, battery] = await Promise.all([
+    sh("uptime"),
+    sh("sysctl -n machdep.cpu.brand_string"),
+    sh("vm_stat"),
+    sh("df -h / | tail -1"),
+    sh("pmset -g batt | tail -1"),
   ]);
+
+  // Parse memory from vm_stat (pages are 16384 bytes on Apple Silicon, 4096 on Intel)
+  const pageSize = parseInt(await sh("sysctl -n hw.pagesize"), 10) || 16384;
+  const parsePage = (label: string): number => {
+    const m = memPages.match(new RegExp(`${label}:\\s+(\\d+)`));
+    return m ? parseInt(m[1], 10) : 0;
+  };
+  const free = parsePage("Pages free") + parsePage("Pages speculative");
+  const active = parsePage("Pages active");
+  const inactive = parsePage("Pages inactive");
+  const wired = parsePage("Pages wired down");
+  const usedGB = ((active + wired) * pageSize / 1073741824).toFixed(1);
+  const totalGB = ((free + active + inactive + wired) * pageSize / 1073741824).toFixed(1);
 
   // Parse disk
   const diskParts = disk.split(/\s+/);
@@ -150,6 +142,7 @@ bot.command("status", async (ctx) => {
 
   const lines = [
     `**CPU:** ${cpu}`,
+    `**Memory:** ${usedGB} GB used / ${totalGB} GB`,
     `**Uptime:** ${uptime.replace(/.*up\s+/, "").replace(/,\s*\d+ user.*/, "")}`,
     `**Disk:** ${diskInfo}`,
     `**Battery:** ${battery || "N/A"}`,
@@ -260,7 +253,7 @@ bot.command("cron", async (ctx) => {
 bot.command("screenshot", async (ctx) => {
   const filePath = join(tmpdir(), `screenshot-${Date.now()}.png`);
   try {
-    await run("screencapture", ["-x", filePath]);
+    await runSpawn("screencapture", ["-x", filePath]);
     await ctx.replyWithPhoto(new InputFile(filePath));
   } catch (err: any) {
     console.error("Screenshot error:", err);
