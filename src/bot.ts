@@ -134,11 +134,19 @@ bot.command("status", async (ctx) => {
   const usedGB = ((active + wired) * pageSize / 1073741824).toFixed(1);
   const totalGB = ((free + active + inactive + wired) * pageSize / 1073741824).toFixed(1);
 
-  // Parse disk
+  // Parse disk — calculate percentage ourselves (df's Capacity% reflects the
+  // entire APFS container, not just this volume's Used/Size ratio)
   const diskParts = disk.split(/\s+/);
-  const diskInfo = diskParts.length >= 5
-    ? `${diskParts[2]} used / ${diskParts[1]} total (${diskParts[4]})`
-    : disk;
+  let diskInfo = disk;
+  if (diskParts.length >= 4) {
+    const size = diskParts[1];
+    const used = diskParts[2];
+    const avail = diskParts[3];
+    const sizeNum = parseFloat(size);
+    const usedNum = parseFloat(used);
+    const pct = sizeNum > 0 ? Math.round((usedNum / sizeNum) * 100) : 0;
+    diskInfo = `${used} used / ${size} total (${pct}%) — ${avail} available`;
+  }
 
   const lines = [
     `**CPU:** ${cpu}`,
