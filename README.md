@@ -76,6 +76,17 @@ CLAUDE_MODEL=claude-sonnet-4-6
 bun run start
 ```
 
+## Security
+
+> **Warning**: This bot is a personal assistant that can execute shell commands and access your filesystem. Only run it on machines you own, and only add trusted users to `ALLOWED_USER_IDS`.
+
+- `/exec` runs **arbitrary shell commands** on the host — only add fully trusted user IDs
+- Claude Agent SDK runs with full permissions and can read/write files on the host
+- Never share your `.env` file or bot token
+- Do not run the bot as root
+
+For full details, see [SECURITY.md](SECURITY.md).
+
 ## Project Structure
 
 ```
