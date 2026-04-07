@@ -19,6 +19,12 @@ A personal Telegram bot powered by [Claude Agent SDK](https://github.com/anthrop
 | `/remember <text>` | Manually add something to memory |
 | `/clearmemory` | Wipe all memory |
 | `/screenshot` | Take a screenshot of your screen |
+| `/exec <cmd>` | Execute a shell command and return output |
+| `/status` | Show system status (CPU, uptime, disk, battery) |
+| `/model [name]` | View or switch Claude model (`opus`, `sonnet`, `haiku`) |
+| `/cron <expr> <msg>` | Schedule a recurring message (standard cron syntax) |
+| `/cron list` | List active cron jobs |
+| `/cron del <id>` | Remove a cron job |
 
 ## How Memory Works
 

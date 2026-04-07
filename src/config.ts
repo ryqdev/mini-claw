@@ -14,6 +14,9 @@ function required(name: string): string {
   return value;
 }
 
+const defaultModel = process.env.CLAUDE_MODEL || "claude-sonnet-4-6";
+const userModels = new Map<number, string>();
+
 export const config = {
   telegramBotToken: required("TELEGRAM_BOT_TOKEN"),
   allowedUserIds: new Set(
@@ -22,5 +25,11 @@ export const config = {
       .map((id) => Number(id.trim()))
       .filter((id) => !isNaN(id))
   ),
-  claudeModel: process.env.CLAUDE_MODEL || "claude-sonnet-4-6",
+  claudeModel: defaultModel,
+  getUserModel(userId: number): string {
+    return userModels.get(userId) || defaultModel;
+  },
+  setUserModel(userId: number, model: string): void {
+    userModels.set(userId, model);
+  },
 };
