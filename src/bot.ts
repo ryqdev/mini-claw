@@ -280,7 +280,12 @@ bot.on("message:text", async (ctx) => {
     }
   } catch (err: any) {
     console.error("Claude error:", err);
-    await ctx.reply(`Error: ${err.message || "Something went wrong."}`);
+    const msg = err?.message || "";
+    if (/\b(529|503)\b/.test(msg) || /overloaded/i.test(msg)) {
+      await ctx.reply("Claude is overloaded right now. Please try again in a moment.");
+    } else {
+      await ctx.reply(`Error: ${msg || "Something went wrong."}`);
+    }
   } finally {
     clearInterval(typingInterval);
   }

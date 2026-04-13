@@ -27,6 +27,20 @@ export type ClaudeResponse = {
   imageFiles: string[];
 };
 
+const MAX_RETRIES = 4;
+const BASE_BACKOFF_MS = 1500;
+
+function isOverloadedError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    /\b(529|503)\b/.test(msg) ||
+    /overloaded/i.test(msg) ||
+    /rate.?limit/i.test(msg)
+  );
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export async function askClaude(
   userId: number,
   prompt: string
@@ -50,58 +64,78 @@ When the user mentions important information (preferences, habits, facts), updat
 `;
 
   const fullPrompt = memoryBlock + prompt;
+  const pathToClaudeCodeExecutable = getClaudeCodeExecutablePath();
 
   let resultText = "";
   let newSessionId: string | undefined;
-  const imageFiles: string[] = [];
+  let imageFiles: string[] = [];
+  let lastError: unknown;
 
-  const pathToClaudeCodeExecutable = getClaudeCodeExecutablePath();
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    resultText = "";
+    newSessionId = undefined;
+    imageFiles = [];
 
-  const stream = query({
-    prompt: fullPrompt,
-    options: {
-      permissionMode: "bypassPermissions",
-      allowDangerouslySkipPermissions: true,
-      env,
-      model: config.getUserModel(userId),
-      ...(sessionId ? { resume: sessionId } : {}),
-      ...(pathToClaudeCodeExecutable ? { pathToClaudeCodeExecutable } : {}),
-    },
-  });
+    const stream = query({
+      prompt: fullPrompt,
+      options: {
+        permissionMode: "bypassPermissions",
+        allowDangerouslySkipPermissions: true,
+        env,
+        model: config.getUserModel(userId),
+        ...(sessionId ? { resume: sessionId } : {}),
+        ...(pathToClaudeCodeExecutable ? { pathToClaudeCodeExecutable } : {}),
+      },
+    });
 
-  for await (const message of stream) {
-    console.log("[claude]", message.type, "subtype" in message ? (message as any).subtype : "");
+    try {
+      for await (const message of stream) {
+        console.log("[claude]", message.type, "subtype" in message ? (message as any).subtype : "");
 
-    if (message.type === "system" && message.subtype === "init") {
-      newSessionId = message.session_id;
-    }
+        if (message.type === "system" && message.subtype === "init") {
+          newSessionId = message.session_id;
+        }
 
-    // Capture image file paths from Bash tool use (e.g. screencapture)
-    if (message.type === "assistant") {
-      const content = (message as any).message?.content;
-      if (Array.isArray(content)) {
-        for (const block of content) {
-          if (block.type === "tool_use" && block.name === "Bash") {
-            const cmd = block.input?.command as string | undefined;
-            if (cmd) {
-              const match = cmd.match(/screencapture\s+.*?([^\s]+\.(?:png|jpg|jpeg|gif|bmp|webp))/i);
-              if (match) {
-                imageFiles.push(match[1]);
+        // Capture image file paths from Bash tool use (e.g. screencapture)
+        if (message.type === "assistant") {
+          const content = (message as any).message?.content;
+          if (Array.isArray(content)) {
+            for (const block of content) {
+              if (block.type === "tool_use" && block.name === "Bash") {
+                const cmd = block.input?.command as string | undefined;
+                if (cmd) {
+                  const match = cmd.match(/screencapture\s+.*?([^\s]+\.(?:png|jpg|jpeg|gif|bmp|webp))/i);
+                  if (match) {
+                    imageFiles.push(match[1]);
+                  }
+                }
               }
             }
           }
         }
-      }
-    }
 
-    if (message.type === "result") {
-      if (message.subtype === "success") {
-        resultText = message.result;
-      } else {
-        resultText = `Error: ${(message as any).errors?.join(", ") || "Unknown error"}`;
+        if (message.type === "result") {
+          if (message.subtype === "success") {
+            resultText = message.result;
+          } else {
+            resultText = `Error: ${(message as any).errors?.join(", ") || "Unknown error"}`;
+          }
+        }
       }
+      lastError = undefined;
+      break;
+    } catch (err) {
+      lastError = err;
+      if (!isOverloadedError(err) || attempt === MAX_RETRIES) throw err;
+      const delay = BASE_BACKOFF_MS * 2 ** attempt;
+      console.warn(
+        `[claude] overloaded (attempt ${attempt + 1}/${MAX_RETRIES + 1}), retrying in ${delay}ms`
+      );
+      await sleep(delay);
     }
   }
+
+  if (lastError) throw lastError;
 
   if (newSessionId) {
     sessions.set(userId, newSessionId);
