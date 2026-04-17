@@ -10,6 +10,13 @@ import { askClaude, clearSession, compactSession } from "./gateway/claude.js";
 import { readMemory, appendMemory, clearMemory } from "./memory/index.js";
 import { addCronJob, listCronJobs, removeCronJob } from "./cron/index.js";
 import { splitMessage } from "./utils.js";
+import {
+  typeText,
+  pressKey,
+  clickMouse,
+  moveMouse,
+  getMousePosition,
+} from "./input.js";
 
 function runSpawn(cmd: string, args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -239,6 +246,90 @@ bot.command("cron", async (ctx) => {
 
   const job = addCronJob(bot, userId, chatId, expression, message);
   await ctx.reply(`Cron #${job.id} created: \`${expression}\` — ${message}`, { parse_mode: "Markdown" });
+});
+
+// /type <text> — type text via the keyboard
+bot.command("type", async (ctx) => {
+  const text = ctx.match;
+  if (!text) {
+    await ctx.reply("Usage: /type <text>");
+    return;
+  }
+  try {
+    await typeText(text);
+    await ctx.reply("Typed.");
+  } catch (err: any) {
+    await ctx.reply(`Error: ${err.message || "Failed to type."}`);
+  }
+});
+
+// /key <keyspec> — press a key, optionally with modifiers (e.g. cmd+c, shift+tab)
+bot.command("key", async (ctx) => {
+  const spec = ctx.match?.trim();
+  if (!spec) {
+    await ctx.reply(
+      "Usage: /key <keyspec>\nExamples: `/key return`, `/key cmd+c`, `/key shift+tab`, `/key escape`",
+      { parse_mode: "Markdown" }
+    );
+    return;
+  }
+  try {
+    await pressKey(spec);
+    await ctx.reply(`Pressed: ${spec}`);
+  } catch (err: any) {
+    await ctx.reply(`Error: ${err.message || "Failed to press key."}`);
+  }
+});
+
+// /click [x y] — click at coords, or at current position
+bot.command("click", async (ctx) => {
+  const arg = ctx.match?.trim();
+  try {
+    if (arg) {
+      const parts = arg.split(/[\s,]+/).map(Number);
+      if (parts.length !== 2 || parts.some(Number.isNaN)) {
+        await ctx.reply("Usage: /click  or  /click <x> <y>");
+        return;
+      }
+      await clickMouse(parts[0], parts[1]);
+      await ctx.reply(`Clicked at ${parts[0]},${parts[1]}.`);
+    } else {
+      await clickMouse();
+      await ctx.reply("Clicked at current position.");
+    }
+  } catch (err: any) {
+    await ctx.reply(`Error: ${err.message || "Failed to click."}`);
+  }
+});
+
+// /move <x> <y> — move mouse to coordinates
+bot.command("move", async (ctx) => {
+  const arg = ctx.match?.trim();
+  if (!arg) {
+    await ctx.reply("Usage: /move <x> <y>");
+    return;
+  }
+  const parts = arg.split(/[\s,]+/).map(Number);
+  if (parts.length !== 2 || parts.some(Number.isNaN)) {
+    await ctx.reply("Usage: /move <x> <y>");
+    return;
+  }
+  try {
+    await moveMouse(parts[0], parts[1]);
+    await ctx.reply(`Moved to ${parts[0]},${parts[1]}.`);
+  } catch (err: any) {
+    await ctx.reply(`Error: ${err.message || "Failed to move."}`);
+  }
+});
+
+// /mousepos — report current mouse position
+bot.command("mousepos", async (ctx) => {
+  try {
+    const { x, y } = await getMousePosition();
+    await ctx.reply(`Mouse at ${x},${y}.`);
+  } catch (err: any) {
+    await ctx.reply(`Error: ${err.message || "Failed to read mouse position."}`);
+  }
 });
 
 bot.command("screenshot", async (ctx) => {
